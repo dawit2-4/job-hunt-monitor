@@ -1,0 +1,4 @@
+requests
+psycopg[binary]
+beautifulsoup4
+pytest
