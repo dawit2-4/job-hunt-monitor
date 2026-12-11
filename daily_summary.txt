@@ -1,0 +1,43 @@
+﻿Job Hunt Monitor - 2026-12-11 15:16
+
+
+--- Hacker News crawler ---
+
+Checked 30 job stories, 1 new.
+Run `python new_today.py` to see what's new.
+
+
+--- Y Combinator crawler (stdlib) ---
+
+Found 37 listings on the page.
+Stored 37 listings, 5 new.
+Run `python matches_today.py` to see the junior/remote ones.
+
+
+--- Matching jobs - last 24 hours ---
+
+No matching jobs in the last 1 day(s).
+Run `python crawler.py` and `python crawler_html.py` first,
+or widen the window: `python matches_today.py --days 7`
+
+
+--- Deadlines - next 30 days ---
+
+Closing in the next 30 days:
+
+- 2026-12-31 (in 20 day(s)) ù Revolut: Graduate Programme 2027: Applied AI Engineer [todo]
+
+
+
+--- Applications waiting for a reply ---
+
+6 application(s) waiting for a reply (longest wait first):
+
+- adjoe: Junior Go Backend Developer ù waiting 3 day(s) since 2026-12-08
+- Stripe: Software Engineer, New Grad EU ù waiting 3 day(s) since 2026-12-08
+- Cmic Api: Junior Software Engineer ù applied date unknown
+- Junior ACE: Software Engineer ù applied date unknown
+- Oscar Health: Software Engineering Intern ù applied date unknown
+- StartupHeroes: Software Engineer (Remote) ù applied date unknown
+
+

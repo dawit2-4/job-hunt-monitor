@@ -1,4 +1,4 @@
-# Job Hunt Monitor — daily run.
+﻿# Job Hunt Monitor - daily run.
 #
 # Runs both crawlers, then writes the morning summary to
 # daily_summary.txt in this folder (overwritten each run) and
@@ -12,8 +12,8 @@
 # Requirements before this works unattended:
 #   1. DATABASE_URL is set permanently for your user, e.g.
 #        [Environment]::SetEnvironmentVariable("DATABASE_URL",
-#          "postgresql://postgres:<your-password>@localhost:5436/jobhunt", "User")
-#      (do NOT put your real password in this file — it is in a
+#          "postgresql://postgres:YOUR_PASSWORD@localhost:5436/jobhunt", "User")
+#      (do NOT put your real password in this file - it is in a
 #      public GitHub repo)
 #   2. Docker Desktop is running, and the jobhunt-postgres
 #      container exists (this script starts it if it is stopped)
@@ -21,7 +21,7 @@
 #
 # Uses crawler_html_stdlib.py, not crawler_html.py, because
 # BeautifulSoup could not be installed on this machine
-# (PyPI unreachable, 2026-12-10) — the stdlib version parses
+# (PyPI unreachable, 2026-12-10) - the stdlib version parses
 # the same YC page with no extra install.
 
 $ErrorActionPreference = "Continue"
@@ -32,9 +32,9 @@ $summaryFile = Join-Path $PSScriptRoot "daily_summary.txt"
 $logFile = Join-Path $PSScriptRoot "daily_run.log"
 
 # Fresh summary each run; log keeps history.
-"Job Hunt Monitor — $stamp" | Out-File -FilePath $summaryFile -Encoding utf8
+"Job Hunt Monitor - $stamp" | Out-File -FilePath $summaryFile -Encoding utf8
 "" | Out-File -FilePath $summaryFile -Encoding utf8 -Append
-"Job Hunt Monitor — daily run $stamp" | Out-File -FilePath $logFile -Encoding utf8 -Append
+"Job Hunt Monitor - daily run $stamp" | Out-File -FilePath $logFile -Encoding utf8 -Append
 
 function Write-Section {
     param([string]$Title)
@@ -64,11 +64,11 @@ docker start jobhunt-postgres 2>&1 | Out-File -FilePath $logFile -Encoding utf8 
 # 2. Fail clearly (in the summary, not silently) if the database
 #    connection is not configured. Task Scheduler runs
 #    non-interactively, so a $env:DATABASE_URL set only in an
-#    earlier PowerShell window will NOT be visible here — it must
+#    earlier PowerShell window will NOT be visible here - it must
 #    be set permanently for the user (see the header above).
 if (-not $env:DATABASE_URL) {
     $msg = "DATABASE_URL is not set. Set it permanently for your user, then re-run:`n" +
-           '[Environment]::SetEnvironmentVariable("DATABASE_URL", "postgresql://postgres:<your-password>@localhost:5436/jobhunt", "User")'
+           '[Environment]::SetEnvironmentVariable("DATABASE_URL", "postgresql://postgres:YOUR_PASSWORD@localhost:5436/jobhunt", "User")'
     $msg | Out-File -FilePath $summaryFile -Encoding utf8 -Append
     $msg | Out-File -FilePath $logFile -Encoding utf8 -Append
     exit 1
@@ -88,8 +88,8 @@ if (-not (Test-Path $venvPython)) {
 #    summary, so a failure in one step does not hide the others.
 Run-Step "Hacker News crawler" @($venvPython, "crawler.py")
 Run-Step "Y Combinator crawler (stdlib)" @($venvPython, "crawler_html_stdlib.py")
-Run-Step "Matching jobs — last 24 hours" @($venvPython, "matches_today.py")
-Run-Step "Deadlines — next 30 days" @($venvPython, "deadlines.py", "--days", "30")
+Run-Step "Matching jobs - last 24 hours" @($venvPython, "matches_today.py")
+Run-Step "Deadlines - next 30 days" @($venvPython, "deadlines.py", "--days", "30")
 Run-Step "Applications waiting for a reply" @($venvPython, "waiting.py")
 
 "Done. Summary: $summaryFile" | Out-File -FilePath $logFile -Encoding utf8 -Append

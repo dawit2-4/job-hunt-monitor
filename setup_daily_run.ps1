@@ -1,4 +1,4 @@
-# Job Hunt Monitor — one-time setup for the daily automatic run.
+﻿# Job Hunt Monitor - one-time setup for the daily automatic run.
 #
 # Run ONCE from PowerShell, from this folder:
 #     .\setup_daily_run.ps1
@@ -24,7 +24,7 @@ $taskName = "Job Hunt Monitor"
 $scriptPath = Join-Path $PSScriptRoot "daily_run.ps1"
 
 if (-not (Test-Path $scriptPath)) {
-    Write-Host "daily_run.ps1 not found in $PSScriptRoot — are you in the job-hunt-monitor folder?"
+    Write-Host "daily_run.ps1 not found in $PSScriptRoot - are you in the job-hunt-monitor folder?"
     exit 1
 }
 
@@ -33,18 +33,17 @@ if (-not (Test-Path $scriptPath)) {
 $storedUrl = [Environment]::GetEnvironmentVariable("DATABASE_URL", "User")
 if (-not $storedUrl) {
     Write-Host "DATABASE_URL is not set permanently for your user yet."
-    Write-Host "Run this first (replace <your-password> with your local Docker password),"
+    Write-Host "Run this first (replace YOUR_PASSWORD with your local Docker password),"
     Write-Host "then close and reopen PowerShell, then run .\setup_daily_run.ps1 again:"
     Write-Host ""
-    Write-Host '  [Environment]::SetEnvironmentVariable("DATABASE_URL", "postgresql://postgres:<your-password>@localhost:5436/jobhunt", "User")'
+    Write-Host '  [Environment]::SetEnvironmentVariable("DATABASE_URL", "postgresql://postgres:YOUR_PASSWORD@localhost:5436/jobhunt", "User")'
     Write-Host ""
     Write-Host "Do not paste your real password into any file in this folder."
     exit 1
 }
 
-$action = New-ScheduledTaskAction -Execute "powershell.exe" `
-    -Argument "-ExecutionPolicy Bypass -NoProfile -File `"$scriptPath`"" `
-    -WorkingDirectory $PSScriptRoot
+$taskArgs = '-ExecutionPolicy Bypass -NoProfile -File "' + $scriptPath + '"'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $taskArgs -WorkingDirectory $PSScriptRoot
 $trigger = New-ScheduledTaskTrigger -Daily -At 07:00
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 
@@ -52,6 +51,6 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
     -Settings $settings -Description "Job Hunt Monitor: crawl HN + YC daily and write the morning summary" -Force | Out-Null
 
 Write-Host "Done. Task '$taskName' will run daily at 07:00."
-Write-Host "Test it now with:  powershell -ExecutionPolicy Bypass -File `"$scriptPath`""
+Write-Host ('Test it now with:  powershell -ExecutionPolicy Bypass -File "' + $scriptPath + '"')
 Write-Host "Then open daily_summary.txt in this folder to check the result."
 Write-Host "To run it manually any morning:  .\daily_run.ps1"
