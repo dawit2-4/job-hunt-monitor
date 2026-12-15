@@ -1,0 +1,49 @@
+# Local stack: Postgres + API.
+#
+#   $env:API_KEY = "<a long random value>"   # required
+#   docker compose up --build
+#
+# On first start (empty volume) Postgres loads schema.sql, then
+# schema_step2.sql, then schema_applications.sql — in that order,
+# via the numbered init scripts. The applications DDL is loaded
+# too, otherwise /applications and /deadlines would have no table;
+# no seed rows are loaded, personal or otherwise. To add example
+# rows afterwards:
+#   Get-Content seed_example.sql | docker compose exec -T db psql -U postgres -d jobhunt
+#
+# POSTGRES_PASSWORD defaults to a dev-only value; set a real one
+# in your shell or a local .env before using this anywhere else.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobhunt_dev_password}
+      POSTGRES_DB: jobhunt
+    ports:
+      - "5436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./schema_step2.sql:/docker-entrypoint-initdb.d/02_schema_step2.sql:ro
+      - ./schema_applications.sql:/docker-entrypoint-initdb.d/03_schema_applications.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d jobhunt"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-jobhunt_dev_password}@db:5432/jobhunt
+      API_KEY: ${API_KEY:?Set API_KEY in your shell or .env first}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

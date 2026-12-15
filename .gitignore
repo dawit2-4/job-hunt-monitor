@@ -1,0 +1,13 @@
+# Local environment — never commit these.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Secrets and personal data.
+.env
+seed_private.sql
+
+# Daily run output: holds your own applications summary.
+daily_run.log
+daily_summary.txt

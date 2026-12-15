@@ -43,7 +43,8 @@ Requirements
 Python 3.12+
 Docker with a PostgreSQL container (see Setup), or any
 PostgreSQL you can reach via DATABASE_URL
-No paid services, no API keys
+No paid services. The crawlers need no API keys; the optional
+API service below uses one key of your own (see "API").
 Setup
 
 1. Start PostgreSQL in Docker
@@ -120,19 +121,19 @@ standard-library version instead. It parses the same page
 with html.parser and needs no extra install:
 python crawler_html_stdlib.py
 Step 4 — Applications and deadlines
-Get-Content schema_step4.sql | docker exec -i jobhunt-postgres psql -U postgres -d jobhunt
+Get-Content schema_applications.sql | docker exec -i jobhunt-postgres psql -U postgres -d jobhunt
+Get-Content seed_example.sql | docker exec -i jobhunt-postgres psql -U postgres -d jobhunt
 python deadlines.py            # closing in the next 14 days
 python deadlines.py --days 30  # closing in the next 30 days
 python waiting.py              # applications waiting longest, no reply
-schema_step4.sql adds the applications table (and a
-deadline column on jobs) and seeds it with the author's
-own applications as known on 2026-12-10 — that seed data is
-personal project data, not sample data. Where a date is not
-known it is NULL, never invented. Re-running the file is safe
-(one row per company+role). The deadlines in the seed are:
-Barclays (15 Jan 2027), Optiver (7 Feb 2027) and Revolut
-(closes Dec 2026 — exact day not stated, so 2026-12-31 is
-the end-of-month placeholder, noted in the seed).
+schema_applications.sql adds the applications table (and a
+deadline column on jobs). Seed rows are separate:
+seed_example.sql holds fake example rows, while the author's
+own applications live in seed_private.sql, which is
+git-ignored and never committed — personal project data, not
+sample data. Where a date is not known it is NULL, never
+invented. Re-running a seed file is safe (one row per
+company+role).
 Project structure
 File
 What it is
@@ -140,8 +141,12 @@ schema.sql
 Step 1: the jobs table
 schema_step2.sql
 Step 2: is_match, match_reason, company, location
-schema_step4.sql
-Step 4: applications table + seed data
+schema_applications.sql
+Step 4: applications table + jobs.deadline (DDL only)
+seed_example.sql
+Fake example application rows
+seed_private.sql
+The author's real applications (git-ignored, not in the repo)
 crawler.py
 Steps 1–2: Hacker News job stories, with filtering
 crawler_html.py
@@ -168,6 +173,14 @@ setup_daily_run.ps1
 One-time setup: registers the 07:00 daily Task Scheduler task
 requirements.txt
 requests, psycopg[binary], beautifulsoup4, pytest
+api/
+Read-only FastAPI service over the same database (see "API")
+tests/test_api.py
+API tests against an in-memory fake repository (no DB needed)
+requirements-api.txt
+fastapi, uvicorn, pydantic, psycopg[binary,pool], httpx (tests)
+Dockerfile / docker-compose.yml
+API image, and Postgres + API stack for local use
 Daily automatic run
 daily_run.ps1 runs both crawlers and writes the morning
 summary to daily_summary.txt in this folder (overwritten
@@ -194,7 +207,70 @@ $env:DATABASE_URL set in one PowerShell window will not
    or asleep at 07:00, the task is set to start as soon as
    possible afterwards. daily_summary.txt is git-ignored —
    it holds your own applications, so it never goes to GitHub.
-   What's next
-   Add more sources that actually list junior EMEA roles —
-   Hacker News and YC alone rarely match.
-   Filter on the full job description, not just the title.
+API
+A small read-only FastAPI service (api/) over the same
+database. It only reads what the crawlers stored — crawler
+and filter behaviour are unchanged. Every route except
+/health requires an X-API-Key header matching the API_KEY
+environment variable.
+Run it locally (Postgres from the Setup steps, schema loaded):
+   pip install -r requirements-api.txt
+   $env:DATABASE_URL = "postgresql://postgres:<your-password>@localhost:5436/jobhunt"
+   $env:API_KEY = "<a long random value>"
+   uvicorn api.main:app --reload
+Then open http://127.0.0.1:8000/docs for interactive docs.
+Or run the whole stack (Postgres + API) with Docker Compose.
+On first start Postgres loads schema.sql, schema_step2.sql
+and schema_applications.sql in that order; no seed rows are
+loaded. API_KEY is required:
+   $env:API_KEY = "<a long random value>"
+   docker compose up --build
+Endpoints (all GET, all read-only):
+   /health                 no auth; {"status": "ok"}
+   /jobs                   filters: source, is_match, q
+                           (title/company, case-insensitive),
+                           days (first seen within N days)
+   /jobs/{id}              one job, 404 if missing
+   /jobs/new?hours=24      new_today.py logic
+   /jobs/matches?days=7    matches_today.py logic
+   /deadlines?days=14      deadlines.py logic (applications
+                           and jobs, soonest first)
+   /applications?status=   waiting.py logic; without status
+                           it is exactly waiting.py
+                           (status=waiting, longest first)
+   /stats?days=7           totals, new in period, per source
+List endpoints return {total, limit, offset, items} and take
+limit (1..100, default 50) and offset (>= 0); out-of-range
+values return 422.
+Examples (PowerShell: curl.exe, not the curl alias):
+   curl.exe http://127.0.0.1:8000/health
+   curl.exe -H "X-API-Key: <your key>" "http://127.0.0.1:8000/jobs?is_match=true&days=7"
+   curl.exe -H "X-API-Key: <your key>" "http://127.0.0.1:8000/jobs?q=junior&limit=10"
+   curl.exe -H "X-API-Key: <your key>" "http://127.0.0.1:8000/deadlines?days=14"
+   curl.exe -H "X-API-Key: <your key>" "http://127.0.0.1:8000/applications"
+   curl.exe -H "X-API-Key: <your key>" "http://127.0.0.1:8000/stats?days=7"
+Design decisions:
+   Repository pattern — routes depend on a Repository
+   Protocol injected with Depends(); the Postgres
+   implementation holds all SQL, and tests inject an
+   in-memory fake, so API tests need no database:
+      python -m pytest -m "not integration"
+   Async pool — psycopg 3 AsyncConnectionPool, created in
+   the app lifespan from the same DATABASE_URL everything
+   else uses, closed on shutdown.
+   Auth — X-API-Key compared with secrets.compare_digest.
+   If API_KEY is unset the app refuses to start, unless
+   ALLOW_NO_AUTH=1 (local development only). /applications
+   always requires the key, even then, because it holds
+   personal data.
+   Pagination limits — limit is capped at 100 so one
+   request cannot dump the whole table; total still reports
+   the full filtered count.
+   One opt-in integration test runs against a real
+   DATABASE_URL (schema must already exist, it only reads):
+      $env:RUN_INTEGRATION_TESTS = "1"
+      python -m pytest tests/test_integration.py -m integration
+What's next
+Add more sources that actually list junior EMEA roles —
+Hacker News and YC alone rarely match.
+Filter on the full job description, not just the title.

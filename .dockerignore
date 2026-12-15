@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.env
+seed_private.sql
+daily_run.log
+daily_summary.txt
+tests
